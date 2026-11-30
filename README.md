@@ -313,3 +313,33 @@ Issues and pull requests are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) 
 ## License
 
 SenPai Scanner is available under the [MIT License](LICENSE).
+
+
+## Preventing Connection Leaks
+
+A leaked connection eventually exhausts the pool → all requests hang.
+
+### HikariCP Leak Detection
+```yaml
+spring:
+  datasource:
+    hikari:
+      leak-detection-threshold: 60000  # Log if held > 60s
+```
+
+### What a leak looks like
+```
+WARN  [HikariPool-1] Connection leak detection triggered for connection ...
+  java.lang.Exception: Connection stack trace
+    at com.example.Repo.findAll(Repo.java:42)
+    ...
+```
+
+### Common Causes
+1. ❌ Manual `Connection c = dataSource.getConnection()` without try-with-resources
+2. ❌ Streaming ResultSet not closed
+3. ❌ Transaction `@Transactional` on very slow operations
+4. ✅ **Fix**: Use Spring Data JPA — it manages connections for you
+
+### Verify pool health
+`/actuator/health` shows `db` status. `hikaricp_connections_active` metric.
